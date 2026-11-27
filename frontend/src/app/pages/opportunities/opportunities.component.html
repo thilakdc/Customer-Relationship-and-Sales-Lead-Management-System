@@ -1,0 +1,86 @@
+<section class="page-heading" appScrollReveal>
+  <div><div class="eyebrow">REVENUE OPERATIONS</div><h1 class="mb-0 mt-1">Opportunity pipeline</h1>
+    <p>Track deal momentum, forecast close dates, and manage stage movement.</p></div>
+  <div class="view-toggle" role="group" aria-label="Pipeline view">
+    <button type="button" [class.active]="view === 'board'" (click)="view = 'board'">▦ Board</button>
+    <button type="button" [class.active]="view === 'list'" (click)="view = 'list'">☷ List</button>
+  </div>
+</section>
+
+<app-loading-spinner [show]="api.loading()" />
+
+<section class="row g-3 mb-4" appScrollReveal>
+  <div class="col-sm-6"><article class="pipeline-summary"><span class="summary-icon icon-amber">▤</span><div><small>OPEN PIPELINE · FILTERED</small><strong>{{ openValue | currency:'INR':'symbol':'1.0-0' }}</strong></div></article></div>
+  <div class="col-sm-6"><article class="pipeline-summary"><span class="summary-icon icon-green">✓</span><div><small>CLOSED-WON · ALL DEALS</small><strong>{{ wonValue | currency:'INR':'symbol':'1.0-0' }}</strong></div></article></div>
+</section>
+
+<section class="panel" appScrollReveal>
+  <div class="pipeline-filters">
+    <label><span>Stage</span><select class="form-select form-select-sm" [(ngModel)]="stageFilter" name="stageFilter">
+      <option value="ALL">All stages</option>@for (stage of stages; track stage) { <option [value]="stage">{{ stage.replace('_',' ') }}</option> }
+    </select></label>
+    <label><span>Close date from</span><input type="date" class="form-control form-control-sm" [(ngModel)]="closeFrom" name="closeFrom"></label>
+    <label><span>Close date to</span><input type="date" class="form-control form-control-sm" [(ngModel)]="closeTo" name="closeTo"></label>
+    <button class="btn btn-sm btn-outline-secondary align-self-end" (click)="stageFilter = 'ALL'; closeFrom = ''; closeTo = ''">Clear filters</button>
+    <span class="result-count">{{ filteredOpportunities.length }} opportunities</span>
+  </div>
+
+  @if (view === 'board') {
+    <div class="pipeline-board">
+      @for (stage of stages; track stage) {
+        <section class="pipeline-column">
+          <div class="column-heading">
+            <div class="d-flex align-items-center gap-2"><app-status-badge [value]="stage" /><span class="column-count">{{ byStage(stage).length }}</span></div>
+            <strong>{{ stageTotal(stage) | currency:'INR':'symbol':'1.0-0' }}</strong>
+          </div>
+          <div class="column-cards">
+            @for (opportunity of byStage(stage); track opportunity.opportunityId) {
+              <article class="opportunity-card">
+                <div class="d-flex justify-content-between align-items-start gap-2">
+                  <div><h3>{{ opportunity.opportunityName }}</h3><p>{{ leadLabel(opportunity.leadId) }}</p></div>
+                  <button class="icon-button" aria-label="Delete opportunity" (click)="askDelete(opportunity)">×</button>
+                </div>
+                <div class="opportunity-value">{{ opportunity.estimatedValue | currency:'INR':'symbol':'1.0-0' }}</div>
+                <div class="deal-meta"><span>Close date</span><strong>{{ opportunity.expectedCloseDate | date:'MMM d, y' }}</strong></div>
+                <div class="deal-meta"><span>Probability</span><strong>{{ opportunity.probability ?? 0 }}%</strong></div>
+                <div class="deal-progress"><span [style.width.%]="opportunity.probability ?? 0"></span></div>
+                <label class="stage-select-label">Move stage
+                  <select class="form-select form-select-sm" [value]="opportunity.stage" (change)="changeStage(opportunity, $event)">
+                    @for (option of stages; track option) { <option [value]="option">{{ option.replace('_',' ') }}</option> }
+                  </select>
+                </label>
+              </article>
+            } @empty {
+              <div class="column-empty">No deals in this stage.</div>
+            }
+          </div>
+        </section>
+      }
+    </div>
+  } @else {
+    <div class="table-responsive">
+      <table class="table mb-0">
+        <thead><tr><th>Opportunity</th><th>Lead / owner</th><th>Stage</th><th>Value</th><th>Probability</th><th>Expected close</th><th></th></tr></thead>
+        <tbody>
+          @for (opportunity of filteredOpportunities; track opportunity.opportunityId) {
+            <tr>
+              <td class="fw-bold">{{ opportunity.opportunityName }}</td><td>{{ leadLabel(opportunity.leadId) }}</td>
+              <td><select class="form-select form-select-sm stage-list-select" [value]="opportunity.stage" (change)="changeStage(opportunity, $event)">
+                @for (stage of stages; track stage) { <option [value]="stage">{{ stage.replace('_',' ') }}</option> }
+              </select></td>
+              <td class="fw-bold">{{ opportunity.estimatedValue | currency:'INR':'symbol':'1.0-0' }}</td>
+              <td>{{ opportunity.probability ?? 0 }}%</td><td>{{ opportunity.expectedCloseDate | date:'mediumDate' }}</td>
+              <td><button class="btn btn-sm btn-outline-danger" (click)="askDelete(opportunity)">Delete</button></td>
+            </tr>
+          } @empty {
+            <tr><td colspan="7"><div class="empty-state">No opportunities match these filters.</div></td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</section>
+
+<app-confirm-dialog [open]="deleteId !== null" title="Delete opportunity?"
+  [message]="'Delete opportunity #' + deleteId + '? The lead will remain in the CRM.'"
+  (cancel)="deleteId = null" (confirmed)="confirmDelete()" />

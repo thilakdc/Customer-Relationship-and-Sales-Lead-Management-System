@@ -1,0 +1,69 @@
+<section class="page-heading" appScrollReveal>
+  <div><div class="eyebrow">CUSTOMER TOUCHPOINTS</div><h1 class="mb-0 mt-1">Activities & follow-ups</h1>
+    <p>Every conversation, meeting, and next step in one timeline.</p></div>
+  <button class="btn btn-primary px-3" (click)="openCreateForm()">＋ Log activity</button>
+</section>
+
+<app-loading-spinner [show]="api.loading()" />
+
+<section class="row g-3 mb-4" appScrollReveal>
+  <div class="col-12 col-sm-4"><article class="activity-kpi kpi-overdue"><span class="activity-kpi-dot"></span><div><small>OVERDUE</small><strong>{{ overdueCount }}</strong></div></article></div>
+  <div class="col-12 col-sm-4"><article class="activity-kpi kpi-today"><span class="activity-kpi-dot"></span><div><small>DUE TODAY</small><strong>{{ dueTodayCount }}</strong></div></article></div>
+  <div class="col-12 col-sm-4"><article class="activity-kpi kpi-completed"><span class="activity-kpi-dot"></span><div><small>COMPLETED</small><strong>{{ completedCount }}</strong></div></article></div>
+</section>
+
+<section class="panel" appScrollReveal>
+  <div class="panel-title activity-toolbar">
+    <div><div class="eyebrow">FOLLOW-UP TRACKER</div><h2 class="mt-1">Activity timeline</h2></div>
+    <select class="form-select form-select-sm activity-filter" [(ngModel)]="filter" name="activityFilter" aria-label="Filter activities">
+      <option value="ALL">All activities</option><option value="OVERDUE">Overdue</option><option value="TODAY">Due today</option><option value="UPCOMING">Upcoming</option><option value="COMPLETED">Completed</option>
+    </select>
+  </div>
+  <div class="timeline">
+    @for (activity of filteredActivities; track activity.activityId) {
+      <article class="timeline-item" [class]="activityClass(activity)">
+        <div class="timeline-marker">{{ activity.activityType === 'CALL' ? '☎' : activity.activityType === 'MEETING' ? '◷' : activity.activityType === 'EMAIL_LOG' ? '✉' : '↻' }}</div>
+        <div class="timeline-content">
+          <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
+            <div><div class="d-flex align-items-center gap-2 flex-wrap"><h3 class="h6 fw-bold mb-0">{{ activity.subject }}</h3><app-status-badge [value]="bucket(activity)" kind="activity" /></div>
+              <div class="small text-muted-custom mt-1">{{ activity.activityType.replace('_',' ') }} · {{ leadLabel(activity.leadId) }}</div></div>
+            <div class="activity-due text-end"><strong>{{ activity.dueDate | date:'MMM d, y' }}</strong><small>{{ activity.dueDate | date:'h:mm a' }}</small></div>
+          </div>
+          @if (activity.notes) { <p class="timeline-note">{{ activity.notes }}</p> }
+          @if (activity.outcome) { <div class="small text-muted-custom mt-2">Outcome: {{ activity.outcome }}</div> }
+          <div class="timeline-actions">
+            @if (!activity.completedDate) { <button class="btn btn-sm btn-success-subtle" (click)="markCompleted(activity)">✓ Mark completed</button> }
+            @else { <span class="small text-success fw-semibold">Completed {{ activity.completedDate | date:'MMM d, h:mm a' }}</span> }
+            <button class="btn btn-sm btn-link text-muted-custom" (click)="askDelete(activity)">Delete</button>
+          </div>
+        </div>
+      </article>
+    } @empty {
+      <div class="empty-state">No activities in this view. Log a call, meeting, or follow-up to get started.</div>
+    }
+  </div>
+</section>
+
+@if (showForm) {
+  <div class="modal-backdrop-custom"><section class="modal-card-custom form-modal" role="dialog" aria-modal="true" aria-labelledby="activity-form-title">
+    <div class="d-flex justify-content-between align-items-start mb-3"><div><div class="eyebrow">ACTIVITY LOG</div><h2 id="activity-form-title" class="h5 fw-bold mt-1 mb-0">Schedule a touchpoint</h2></div><button class="btn-close" aria-label="Close" (click)="showForm = false"></button></div>
+    <form [formGroup]="activityForm" (ngSubmit)="saveActivity()" novalidate>
+      <div class="row g-3">
+        <div class="col-md-6"><label class="form-label">Lead</label><select class="form-select" formControlName="leadId" [class.is-invalid]="activityForm.controls.leadId.invalid && activityForm.controls.leadId.touched">
+          <option [ngValue]="0" disabled>Select lead</option>@for (lead of leads; track lead.leadId) { <option [ngValue]="lead.leadId">#{{ lead.leadId }} · {{ lead.leadSource }} · {{ lead.assignedTo }}</option> }
+        </select>@if (activityForm.controls.leadId.invalid && activityForm.controls.leadId.touched) { <div class="invalid-feedback">Select a lead.</div> }</div>
+        <div class="col-md-6"><label class="form-label">Activity type</label><select class="form-select" formControlName="activityType">@for (type of types; track type) { <option [value]="type">{{ type.replace('_',' ') }}</option> }</select></div>
+        <div class="col-12"><label class="form-label">Subject</label><input class="form-control" formControlName="subject" [class.is-invalid]="activityForm.controls.subject.invalid && activityForm.controls.subject.touched">@if (activityForm.controls.subject.invalid && activityForm.controls.subject.touched) { <div class="invalid-feedback">Subject is required.</div> }</div>
+        <div class="col-md-6"><label class="form-label">Due date & time</label><input type="datetime-local" class="form-control" formControlName="dueDate" [class.is-invalid]="activityForm.controls.dueDate.invalid && activityForm.controls.dueDate.touched">
+          @if (activityForm.controls.dueDate.invalid && activityForm.controls.dueDate.touched) { <div class="invalid-feedback">Due date and time are required.</div> }</div>
+        <div class="col-md-6"><label class="form-label">Outcome</label><input class="form-control" formControlName="outcome" placeholder="Pending"></div>
+        <div class="col-12"><label class="form-label">Notes</label><textarea rows="3" class="form-control" formControlName="notes"></textarea></div>
+      </div>
+      <div class="d-flex justify-content-end gap-2 mt-4"><button type="button" class="btn btn-outline-secondary" (click)="showForm = false">Cancel</button><button class="btn btn-primary" [disabled]="api.loading()">Save activity</button></div>
+    </form>
+  </section></div>
+}
+
+<app-confirm-dialog [open]="deleteActivityId !== null" title="Delete activity?"
+  [message]="'Delete activity #' + deleteActivityId + '? This action cannot be undone.'"
+  (cancel)="deleteActivityId = null" (confirmed)="confirmDelete()" />

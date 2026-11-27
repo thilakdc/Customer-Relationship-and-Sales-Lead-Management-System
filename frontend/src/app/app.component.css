@@ -1,0 +1,23 @@
+:host {
+  display: block;
+  min-height: 100vh;
+}
+
+.workspace {
+  min-height: 100vh;
+  margin-left: 252px;
+  padding: 38px clamp(22px, 3.5vw, 56px) 56px;
+}
+
+@media (max-width: 860px) {
+  .workspace {
+    margin-left: 0;
+    padding: 94px 22px 40px;
+  }
+}
+
+@media (max-width: 500px) {
+  .workspace {
+    padding-top: 108px;
+  }
+}

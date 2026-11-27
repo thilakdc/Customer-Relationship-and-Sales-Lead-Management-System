@@ -1,0 +1,122 @@
+<section class="page-heading" appScrollReveal>
+  <div><div class="eyebrow">CUSTOMER DIRECTORY</div><h1 class="mb-0 mt-1">Companies & contacts</h1>
+    <p>Keep customer records clean, connected, and easy to find.</p></div>
+  <button class="btn btn-primary px-3" (click)="tab === 'companies' ? openCompany() : openContact()">
+    <span class="me-1">＋</span> Add {{ tab === 'companies' ? 'company' : 'contact' }}
+  </button>
+</section>
+
+<app-loading-spinner [show]="api.loading()" />
+
+<section class="panel" appScrollReveal>
+  <div class="directory-toolbar">
+    <div class="directory-tabs" role="tablist" aria-label="Directory type">
+      <button type="button" [class.active]="tab === 'companies'" (click)="tab = 'companies'">Companies <span>{{ companies.length }}</span></button>
+      <button type="button" [class.active]="tab === 'contacts'" (click)="tab = 'contacts'">Contacts <span>{{ contacts.length }}</span></button>
+    </div>
+    <label class="search-box">
+      <span aria-hidden="true">⌕</span>
+      <input class="form-control" [value]="tab === 'companies' ? companyQuery : contactQuery"
+        (input)="setQuery(tab, $event)" [placeholder]="'Search ' + tab + '…'" [attr.aria-label]="'Search ' + tab">
+    </label>
+  </div>
+
+  @if (tab === 'companies') {
+    <div class="table-responsive">
+      <table class="table mb-0">
+        <thead><tr><th>Company</th><th>Industry</th><th>Location</th><th>Phone</th><th>Status</th><th class="text-end">Actions</th></tr></thead>
+        <tbody>
+          @for (company of filteredCompanies; track company.companyId) {
+            <tr>
+              <td><div class="fw-bold">{{ company.companyName }}</div><a *ngIf="company.website" class="small text-muted-custom" [href]="company.website" target="_blank" rel="noopener">{{ company.website }}</a></td>
+              <td>{{ company.industry }}</td><td>{{ company.city }}</td><td>{{ company.phone }}</td>
+              <td><app-status-badge [value]="company.status" kind="company" /></td>
+              <td class="text-end text-nowrap">
+                <button class="btn btn-sm btn-light me-1" (click)="openCompany(company)" aria-label="Edit company">Edit</button>
+                <button class="btn btn-sm btn-outline-danger" (click)="askDelete({ type: 'companies', id: company.companyId!, label: company.companyName })" aria-label="Delete company">Delete</button>
+              </td>
+            </tr>
+          } @empty {
+            <tr><td colspan="6"><div class="empty-state">{{ companyQuery ? 'No companies match your search.' : 'No companies yet. Add your first customer company.' }}</div></td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  } @else {
+    <div class="table-responsive">
+      <table class="table mb-0">
+        <thead><tr><th>Contact</th><th>Company</th><th>Designation</th><th>Email</th><th>Phone</th><th class="text-end">Actions</th></tr></thead>
+        <tbody>
+          @for (contact of filteredContacts; track contact.contactId) {
+            <tr>
+              <td><div class="fw-bold">{{ contact.firstName }} {{ contact.lastName }}</div></td>
+              <td>{{ companyName(contact.companyId) }}</td><td>{{ contact.designation || '—' }}</td>
+              <td><a [href]="'mailto:' + contact.email">{{ contact.email }}</a></td><td>{{ contact.phone }}</td>
+              <td class="text-end text-nowrap">
+                <button class="btn btn-sm btn-light me-1" (click)="openContact(contact)">Edit</button>
+                <button class="btn btn-sm btn-outline-danger" (click)="askDelete({ type: 'contacts', id: contact.contactId!, label: contact.firstName + ' ' + contact.lastName })">Delete</button>
+              </td>
+            </tr>
+          } @empty {
+            <tr><td colspan="6"><div class="empty-state">{{ contactQuery ? 'No contacts match your search.' : 'No contacts yet. Add a contact to a company.' }}</div></td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</section>
+
+@if (showCompanyForm) {
+  <div class="modal-backdrop-custom">
+    <section class="modal-card-custom form-modal" role="dialog" aria-modal="true" aria-labelledby="company-form-title">
+      <div class="d-flex justify-content-between align-items-start mb-3">
+        <div><div class="eyebrow">COMPANY RECORD</div><h2 id="company-form-title" class="h5 fw-bold mt-1 mb-0">{{ editingCompany ? 'Edit company' : 'Add a company' }}</h2></div>
+        <button class="btn-close" aria-label="Close" (click)="showCompanyForm = false"></button>
+      </div>
+      <form [formGroup]="companyForm" (ngSubmit)="saveCompany()" novalidate>
+        <div class="row g-3">
+          <div class="col-12"><label class="form-label">Company name</label><input class="form-control" formControlName="companyName" [class.is-invalid]="invalid('company','companyName')">
+            @if (invalid('company','companyName')) { <div class="invalid-feedback">Company name is required.</div> }</div>
+          <div class="col-md-6"><label class="form-label">Industry</label><input class="form-control" formControlName="industry" [class.is-invalid]="invalid('company','industry')">
+            @if (invalid('company','industry')) { <div class="invalid-feedback">Industry is required.</div> }</div>
+          <div class="col-md-6"><label class="form-label">Website</label><input class="form-control" formControlName="website" placeholder="https://example.com" [class.is-invalid]="invalid('company','website')">
+            @if (invalid('company','website')) { <div class="invalid-feedback">Enter a valid website URL.</div> }</div>
+          <div class="col-md-6"><label class="form-label">City</label><input class="form-control" formControlName="city" [class.is-invalid]="invalid('company','city')">
+            @if (invalid('company','city')) { <div class="invalid-feedback">City is required.</div> }</div>
+          <div class="col-md-6"><label class="form-label">Phone</label><input class="form-control" formControlName="phone" [class.is-invalid]="invalid('company','phone')" placeholder="10–15 digits">
+            @if (invalid('company','phone')) { <div class="invalid-feedback">Enter 10 to 15 digits.</div> }</div>
+          <div class="col-md-6"><label class="form-label">Status</label><select class="form-select" formControlName="status"><option value="ACTIVE">Active</option><option value="INACTIVE">Inactive</option></select></div>
+        </div>
+        <div class="d-flex justify-content-end gap-2 mt-4"><button type="button" class="btn btn-outline-secondary" (click)="showCompanyForm = false">Cancel</button><button class="btn btn-primary" [disabled]="api.loading()">{{ editingCompany ? 'Save changes' : 'Create company' }}</button></div>
+      </form>
+    </section>
+  </div>
+}
+
+@if (showContactForm) {
+  <div class="modal-backdrop-custom">
+    <section class="modal-card-custom form-modal" role="dialog" aria-modal="true" aria-labelledby="contact-form-title">
+      <div class="d-flex justify-content-between align-items-start mb-3">
+        <div><div class="eyebrow">CONTACT RECORD</div><h2 id="contact-form-title" class="h5 fw-bold mt-1 mb-0">{{ editingContact ? 'Edit contact' : 'Add a contact' }}</h2></div>
+        <button class="btn-close" aria-label="Close" (click)="showContactForm = false"></button>
+      </div>
+      <form [formGroup]="contactForm" (ngSubmit)="saveContact()" novalidate>
+        <div class="row g-3">
+          <div class="col-12"><label class="form-label">Company</label><select class="form-select" formControlName="companyId" [class.is-invalid]="invalid('contact','companyId')">
+            <option [ngValue]="0" disabled>Select a company</option>@for (company of companies; track company.companyId) { <option [ngValue]="company.companyId">{{ company.companyName }}</option> }
+          </select>@if (invalid('contact','companyId')) { <div class="invalid-feedback">Select a company.</div> }</div>
+          <div class="col-md-6"><label class="form-label">First name</label><input class="form-control" formControlName="firstName" [class.is-invalid]="invalid('contact','firstName')">@if (invalid('contact','firstName')) { <div class="invalid-feedback">First name is required.</div> }</div>
+          <div class="col-md-6"><label class="form-label">Last name</label><input class="form-control" formControlName="lastName" [class.is-invalid]="invalid('contact','lastName')">@if (invalid('contact','lastName')) { <div class="invalid-feedback">Last name is required.</div> }</div>
+          <div class="col-md-6"><label class="form-label">Designation</label><input class="form-control" formControlName="designation"></div>
+          <div class="col-md-6"><label class="form-label">Email</label><input class="form-control" formControlName="email" [class.is-invalid]="invalid('contact','email')">@if (invalid('contact','email')) { <div class="invalid-feedback">Enter a valid email address.</div> }</div>
+          <div class="col-12"><label class="form-label">Phone</label><input class="form-control" formControlName="phone" [class.is-invalid]="invalid('contact','phone')">@if (invalid('contact','phone')) { <div class="invalid-feedback">Phone is required.</div> }</div>
+        </div>
+        <div class="d-flex justify-content-end gap-2 mt-4"><button type="button" class="btn btn-outline-secondary" (click)="showContactForm = false">Cancel</button><button class="btn btn-primary" [disabled]="api.loading()">{{ editingContact ? 'Save changes' : 'Create contact' }}</button></div>
+      </form>
+    </section>
+  </div>
+}
+
+<app-confirm-dialog [open]="!!deleteTarget" title="Delete record?"
+  [message]="'Delete ' + (deleteTarget?.label ?? 'this record') + '? If it has dependent records the API will block deletion.'"
+  (cancel)="deleteTarget = null" (confirmed)="confirmDelete()" />

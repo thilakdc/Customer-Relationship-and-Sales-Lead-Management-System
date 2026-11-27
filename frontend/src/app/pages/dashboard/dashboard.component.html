@@ -1,0 +1,112 @@
+<section class="dashboard-hero" appScrollReveal>
+  <div class="dashboard-hero-copy">
+    <div class="hero-meta"><span class="hero-live-dot"></span> YOUR SALES WORKSPACE <span class="hero-meta-divider">·</span> {{ today | date:'EEEE, MMMM d' }}</div>
+    <h1>Good morning,<br><span>team.</span></h1>
+    <p>Here’s the pulse of your customer relationships and pipeline. Let’s make today count.</p>
+    <div class="hero-actions">
+      <a class="btn hero-primary-btn" routerLink="/leads">Explore your leads <span aria-hidden="true">→</span></a>
+      <a class="hero-secondary-link" routerLink="/activities"><span class="hero-link-icon" aria-hidden="true">↗</span> Check follow-ups</a>
+    </div>
+  </div>
+  <div class="hero-art" aria-hidden="true">
+    <div class="hero-orbit hero-orbit-one"></div>
+    <div class="hero-orbit hero-orbit-two"></div>
+    <div class="hero-spark hero-spark-one">✦</div>
+    <div class="hero-spark hero-spark-two">✳</div>
+    <div class="hero-insight-card">
+      <div class="hero-insight-head"><span class="hero-insight-icon">↗</span><span class="hero-insight-label">LEAD MOMENTUM</span><span class="hero-insight-live">LIVE</span></div>
+      <div class="hero-insight-value">{{ activeLeadCount }}<span> active leads</span></div>
+      <div class="hero-chart" role="presentation">
+        @for (status of statuses; track status) { <span [style.height.%]="statusPercent(status)"></span> }
+      </div>
+      <div class="hero-insight-foot"><span>Relationships in motion</span><span class="hero-trend">● <span>On track</span></span></div>
+    </div>
+  </div>
+</section>
+
+<app-loading-spinner [show]="api.loading()" label="Gathering your sales snapshot…" />
+
+<section class="row g-3" aria-label="Key performance indicators" appScrollReveal>
+  <div class="col-12 col-sm-6 col-xl">
+    <article class="kpi-card p-3 h-100">
+      <div class="d-flex justify-content-between align-items-start"><span class="kpi-label">COMPANIES</span><span class="kpi-icon icon-indigo">◫</span></div>
+      <div class="kpi-value">{{ companies.length }}</div><div class="kpi-foot">in your directory</div>
+    </article>
+  </div>
+  <div class="col-12 col-sm-6 col-xl">
+    <article class="kpi-card p-3 h-100">
+      <div class="d-flex justify-content-between align-items-start"><span class="kpi-label">ACTIVE LEADS</span><span class="kpi-icon icon-blue">↗</span></div>
+      <div class="kpi-value">{{ activeLeadCount }}</div><div class="kpi-foot">new, contacted, qualified</div>
+    </article>
+  </div>
+  <div class="col-12 col-sm-6 col-xl">
+    <article class="kpi-card p-3 h-100">
+      <div class="d-flex justify-content-between align-items-start"><span class="kpi-label">OVERDUE FOLLOW-UPS</span><span class="kpi-icon icon-red">◷</span></div>
+      <div class="kpi-value">{{ overdueActivities.length }}</div><div class="kpi-foot">need your attention</div>
+    </article>
+  </div>
+  <div class="col-12 col-sm-6 col-xl">
+    <article class="kpi-card p-3 h-100">
+      <div class="d-flex justify-content-between align-items-start"><span class="kpi-label">OPEN PIPELINE</span><span class="kpi-icon icon-amber">▤</span></div>
+      <div class="kpi-value kpi-currency">{{ openPipelineValue | currency:'INR':'symbol':'1.0-0' }}</div><div class="kpi-foot">active opportunities</div>
+    </article>
+  </div>
+  <div class="col-12 col-sm-6 col-xl">
+    <article class="kpi-card p-3 h-100">
+      <div class="d-flex justify-content-between align-items-start"><span class="kpi-label">CLOSED-WON</span><span class="kpi-icon icon-green">✓</span></div>
+      <div class="kpi-value kpi-currency">{{ wonRevenue | currency:'INR':'symbol':'1.0-0' }}</div><div class="kpi-foot">booked revenue</div>
+    </article>
+  </div>
+</section>
+
+<section class="row g-4 section-gap" appScrollReveal>
+  <div class="col-12 col-xl-5">
+    <article class="panel h-100">
+      <div class="panel-title"><div><div class="eyebrow">PIPELINE HEALTH</div><h2 class="mt-1">Lead status</h2></div><span class="text-muted-custom small">{{ leads.length }} total</span></div>
+      @if (leads.length) {
+        <div class="status-breakdown">
+          @for (status of statuses; track status) {
+            <div class="status-row">
+              <div class="d-flex justify-content-between mb-2">
+                <app-status-badge [value]="status" />
+                <strong>{{ countByStatus(status) }}</strong>
+              </div>
+              <div class="progress" role="progressbar" [attr.aria-label]="status + ' leads'" [attr.aria-valuenow]="countByStatus(status)" aria-valuemin="0" [attr.aria-valuemax]="leads.length">
+                <div class="progress-bar" [class]="'bar-' + status.toLowerCase()" [style.width.%]="statusPercent(status)"></div>
+              </div>
+            </div>
+          }
+        </div>
+      } @else {
+        <div class="empty-state">Lead status metrics will appear when leads are added.</div>
+      }
+    </article>
+  </div>
+  <div class="col-12 col-xl-7">
+    <article class="panel h-100">
+      <div class="panel-title">
+        <div><div class="eyebrow">STAY AHEAD</div><h2 class="mt-1">Upcoming & overdue follow-ups</h2></div>
+        <a class="small fw-bold text-decoration-none" routerLink="/activities">View activity tracker →</a>
+      </div>
+      @if (focusActivities.length) {
+        <div class="table-responsive">
+          <table class="table mb-0">
+            <thead><tr><th>Activity</th><th>Lead</th><th>Due</th><th>Owner</th></tr></thead>
+            <tbody>
+              @for (activity of focusActivities; track activity.activityId) {
+                <tr [class]="dueClass(activity)">
+                  <td><div class="fw-bold">{{ activity.subject }}</div><small class="text-muted-custom">{{ activity.activityType.replace('_', ' ') }}</small></td>
+                  <td>#{{ activity.leadId }}</td>
+                  <td><span class="fw-semibold">{{ activity.dueDate | date:'MMM d, h:mm a' }}</span></td>
+                  <td><app-status-badge [value]="dueClass(activity) === 'due-overdue' ? 'OVERDUE' : dueClass(activity) === 'due-today' ? 'DUE TODAY' : 'UPCOMING'" kind="activity" /></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <div class="empty-state">You’re all caught up. No due follow-ups in the next 7 days.</div>
+      }
+    </article>
+  </div>
+</section>

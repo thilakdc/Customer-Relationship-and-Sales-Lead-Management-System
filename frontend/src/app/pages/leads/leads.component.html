@@ -1,0 +1,131 @@
+<section class="page-heading" appScrollReveal>
+  <div><div class="eyebrow">SALES DEVELOPMENT</div><h1 class="mb-0 mt-1">Lead management</h1>
+    <p>Qualify prospects, keep ownership clear, and move deals forward.</p></div>
+  <button class="btn btn-primary px-3" (click)="openLeadForm()">＋ Register lead</button>
+</section>
+
+<app-loading-spinner [show]="api.loading()" />
+
+<section class="row g-4" appScrollReveal>
+  <div class="col-12" [class.col-xl-7]="selectedLead">
+    <article class="panel">
+      <div class="lead-filters">
+        <label><span>Status</span><select class="form-select form-select-sm" [(ngModel)]="statusFilter" name="leadStatusFilter">
+          <option value="ALL">All statuses</option>@for (status of statuses; track status) { <option [value]="status">{{ status.replace('_',' ') }}</option> }
+        </select></label>
+        <label><span>Rating</span><select class="form-select form-select-sm" [(ngModel)]="ratingFilter" name="leadRatingFilter">
+          <option value="ALL">All ratings</option>@for (rating of ratings; track rating) { <option [value]="rating">{{ rating }}</option> }
+        </select></label>
+        <label class="assignee-filter"><span>Assigned to</span><input class="form-control form-control-sm" [(ngModel)]="assigneeFilter" name="assigneeFilter" placeholder="Search rep"></label>
+      </div>
+      <div class="table-responsive">
+        <table class="table mb-0">
+          <thead><tr><th>Lead</th><th>Company / contact</th><th>Owner</th><th>Status</th><th>Rating</th><th></th></tr></thead>
+          <tbody>
+            @for (lead of filteredLeads; track lead.leadId) {
+              <tr class="lead-row" [class.selected-row]="selectedLead?.leadId === lead.leadId" (click)="selectedLead = lead">
+                <td><div class="fw-bold">{{ lead.leadSource }}</div><small class="text-muted-custom">#{{ lead.leadId }} · {{ lead.createdDate | date:'MMM d, y' }}</small></td>
+                <td><div>{{ companyName(lead.companyId) }}</div><small class="text-muted-custom">{{ contactName(lead.contactId) }}</small></td>
+                <td>{{ lead.assignedTo }}</td><td><app-status-badge [value]="lead.status" /></td>
+                <td>@if (lead.rating) { <app-status-badge [value]="lead.rating" kind="rating" /> } @else { <span class="text-muted-custom">—</span> }</td>
+                <td><button class="btn btn-sm btn-light" (click)="selectedLead = lead; $event.stopPropagation()">Details</button></td>
+              </tr>
+            } @empty {
+              <tr><td colspan="6"><div class="empty-state">No leads match these filters.</div></td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </article>
+  </div>
+
+  @if (selectedLead) {
+    <div class="col-12 col-xl-5">
+      <article class="panel lead-detail">
+        <div class="d-flex justify-content-between align-items-start gap-2">
+          <div><div class="eyebrow">LEAD #{{ selectedLead.leadId }}</div><h2 class="h4 fw-bold mt-1 mb-1">{{ companyName(selectedLead.companyId) }}</h2><div class="text-muted-custom">{{ selectedLead.leadSource }}</div></div>
+          <button class="btn-close" aria-label="Close lead detail" (click)="selectedLead = null"></button>
+        </div>
+        <div class="detail-badges mt-3"><app-status-badge [value]="selectedLead.status" />
+          @if (selectedLead.rating) { <app-status-badge [value]="selectedLead.rating" kind="rating" /> }</div>
+        <div class="detail-grid mt-4">
+          <div><small>CONTACT</small><strong>{{ contactName(selectedLead.contactId) }}</strong></div>
+          <div><small>ASSIGNED TO</small><strong>{{ selectedLead.assignedTo }}</strong></div>
+          <div><small>CREATED</small><strong>{{ selectedLead.createdDate | date:'mediumDate' }}</strong></div>
+        </div>
+        @if (selectedLead.notes) { <div class="notes-block mt-3"><small>NOTES</small><p class="mb-0">{{ selectedLead.notes }}</p></div> }
+        <div class="panel-subsection mt-4">
+          <div class="d-flex align-items-center justify-content-between mb-2"><h3 class="h6 fw-bold mb-0">Opportunities</h3>
+            @if (selectedCanConvert) { <button class="btn btn-sm btn-primary" (click)="openOpportunityForm()">＋ Convert to opportunity</button> }
+          </div>
+          @if (selectedOpportunities.length) {
+            @for (opportunity of selectedOpportunities; track opportunity.opportunityId) {
+              <div class="opportunity-mini"><div><strong>{{ opportunity.opportunityName }}</strong><small>Close {{ opportunity.expectedCloseDate | date:'mediumDate' }}</small></div>
+                <div class="text-end"><strong>{{ opportunity.estimatedValue | currency:'INR':'symbol':'1.0-0' }}</strong><app-status-badge [value]="opportunity.stage" /></div></div>
+            }
+          } @else { <p class="small text-muted-custom mb-0">No opportunities linked to this lead.</p> }
+          @if (!selectedCanConvert && selectedLead.status !== 'CONVERTED') { <p class="small text-muted-custom mt-2 mb-0">Qualify this lead before creating an opportunity.</p> }
+        </div>
+        <div class="d-flex gap-2 mt-4">
+          <button class="btn btn-outline-secondary flex-grow-1" (click)="openLeadForm(selectedLead)">Edit lead</button>
+          <button class="btn btn-outline-danger" (click)="askDelete(selectedLead)">Delete</button>
+        </div>
+      </article>
+    </div>
+  }
+</section>
+
+@if (showLeadForm) {
+  <div class="modal-backdrop-custom"><section class="modal-card-custom form-modal" role="dialog" aria-modal="true" aria-labelledby="lead-form-title">
+    <div class="d-flex justify-content-between align-items-start mb-3"><div><div class="eyebrow">LEAD REGISTRATION</div><h2 id="lead-form-title" class="h5 fw-bold mt-1 mb-0">{{ editingLead ? 'Edit lead' : 'Register a lead' }}</h2></div><button class="btn-close" aria-label="Close" (click)="showLeadForm = false"></button></div>
+    <form [formGroup]="leadForm" (ngSubmit)="saveLead()" novalidate>
+      <div class="row g-3">
+        <div class="col-md-6"><label class="form-label">Lead source</label><select class="form-select" formControlName="leadSource" [class.is-invalid]="fieldInvalid('leadSource')">
+          <option value="" disabled>Select source</option>@for (source of ['Website','Referral','Cold Call','LinkedIn','Event']; track source) { <option [value]="source">{{ source }}</option> }
+        </select>@if (fieldInvalid('leadSource')) { <div class="invalid-feedback">Select a lead source.</div> }</div>
+        <div class="col-md-6"><label class="form-label">Assigned sales rep</label><input class="form-control" formControlName="assignedTo" [class.is-invalid]="fieldInvalid('assignedTo')">@if (fieldInvalid('assignedTo')) { <div class="invalid-feedback">Assignee is required.</div> }</div>
+        <div class="col-md-6"><label class="form-label" for="lead-company">Company</label><input id="lead-company" class="form-control" formControlName="companyName" list="lead-company-options" placeholder="Type a company name" autocomplete="off" (input)="onCompanyNameInput()" [class.is-invalid]="fieldInvalid('companyName') || fieldInvalid('companyId')">
+          <datalist id="lead-company-options">@for (company of companies; track company.companyId) { <option [value]="company.companyName"></option> }</datalist>
+          <small class="text-muted-custom">Type to find a company or enter a new company name.</small>
+          @if (fieldInvalid('companyName') || fieldInvalid('companyId')) { <div class="invalid-feedback">Enter a company name.</div> }</div>
+        @if (creatingNewCompany) {
+          <div class="col-12"><small class="text-muted-custom">New company details are required to link it to this lead.</small></div>
+          <div class="col-md-4"><label class="form-label" for="lead-company-industry">Industry</label><input id="lead-company-industry" class="form-control" formControlName="companyIndustry" [class.is-invalid]="fieldInvalid('companyIndustry')">
+            @if (fieldInvalid('companyIndustry')) { <div class="invalid-feedback">Industry is required.</div> }</div>
+          <div class="col-md-4"><label class="form-label" for="lead-company-city">City</label><input id="lead-company-city" class="form-control" formControlName="companyCity" [class.is-invalid]="fieldInvalid('companyCity')">
+            @if (fieldInvalid('companyCity')) { <div class="invalid-feedback">City is required.</div> }</div>
+          <div class="col-md-4"><label class="form-label" for="lead-company-phone">Phone</label><input id="lead-company-phone" class="form-control" formControlName="companyPhone" placeholder="10–15 digits" [class.is-invalid]="fieldInvalid('companyPhone')">
+            @if (fieldInvalid('companyPhone')) { <div class="invalid-feedback">Enter 10 to 15 digits.</div> }</div>
+        }
+        <div class="col-md-6"><label class="form-label">Contact <span class="text-muted-custom">(optional)</span></label><select class="form-select" formControlName="contactId" [disabled]="!companyContacts.length">
+          <option [ngValue]="0">No contact linked</option>@for (contact of companyContacts; track contact.contactId) { <option [ngValue]="contact.contactId">{{ contact.firstName }} {{ contact.lastName }}</option> }
+        </select><small class="text-muted-custom">Contacts are filtered to the selected company.</small></div>
+        <div class="col-md-4"><label class="form-label">Created date</label><input type="date" class="form-control" formControlName="createdDate"></div>
+        <div class="col-md-4"><label class="form-label">Status</label><select class="form-select" formControlName="status">@for (status of statuses; track status) { <option [value]="status">{{ status.replace('_',' ') }}</option> }</select></div>
+        <div class="col-md-4"><label class="form-label">Rating</label><select class="form-select" formControlName="rating"><option value="">Not rated</option>@for (rating of ratings; track rating) { <option [value]="rating">{{ rating }}</option> }</select></div>
+        <div class="col-12"><label class="form-label">Notes</label><textarea rows="3" class="form-control" formControlName="notes"></textarea></div>
+      </div>
+      <div class="d-flex justify-content-end gap-2 mt-4"><button type="button" class="btn btn-outline-secondary" (click)="showLeadForm = false">Cancel</button><button class="btn btn-primary" [disabled]="api.loading()">{{ editingLead ? 'Save changes' : 'Create lead' }}</button></div>
+    </form>
+  </section></div>
+}
+
+@if (showOpportunityForm && selectedLead) {
+  <div class="modal-backdrop-custom"><section class="modal-card-custom form-modal" role="dialog" aria-modal="true" aria-labelledby="opportunity-form-title">
+    <div class="d-flex justify-content-between align-items-start mb-3"><div><div class="eyebrow">QUALIFIED LEAD</div><h2 id="opportunity-form-title" class="h5 fw-bold mt-1 mb-0">Create opportunity</h2></div><button class="btn-close" aria-label="Close" (click)="showOpportunityForm = false"></button></div>
+    <p class="text-muted-custom">Creating this opportunity will convert lead #{{ selectedLead.leadId }} in the CRM.</p>
+    <form [formGroup]="opportunityForm" (ngSubmit)="createOpportunity()" novalidate>
+      <div class="mb-3"><label class="form-label">Opportunity name</label><input class="form-control" formControlName="opportunityName" [class.is-invalid]="opportunityFieldInvalid('opportunityName')">@if (opportunityFieldInvalid('opportunityName')) { <div class="invalid-feedback">Name is required.</div> }</div>
+      <div class="row g-3">
+        <div class="col-md-6"><label class="form-label">Estimated value (₹)</label><input type="number" min="0.01" step="0.01" class="form-control" formControlName="estimatedValue" [class.is-invalid]="opportunityFieldInvalid('estimatedValue')">@if (opportunityFieldInvalid('estimatedValue')) { <div class="invalid-feedback">Value must be greater than zero.</div> }</div>
+        <div class="col-md-6"><label class="form-label">Expected close date</label><input type="date" class="form-control" formControlName="expectedCloseDate" [class.is-invalid]="opportunityFieldInvalid('expectedCloseDate')">@if (opportunityFieldInvalid('expectedCloseDate')) { <div class="invalid-feedback">Close date is required.</div> }</div>
+        <div class="col-md-6"><label class="form-label">Probability</label><input type="number" min="0" max="100" class="form-control" formControlName="probability" [class.is-invalid]="opportunityFieldInvalid('probability')">@if (opportunityFieldInvalid('probability')) { <div class="invalid-feedback">Enter a value between 0 and 100.</div> }</div>
+      </div>
+      <div class="d-flex justify-content-end gap-2 mt-4"><button type="button" class="btn btn-outline-secondary" (click)="showOpportunityForm = false">Cancel</button><button class="btn btn-primary" [disabled]="api.loading()">Create opportunity</button></div>
+    </form>
+  </section></div>
+}
+
+<app-confirm-dialog [open]="deleteLeadId !== null" title="Delete lead?"
+  [message]="'Delete lead #' + deleteLeadId + '? Leads with activities or opportunities cannot be deleted.'"
+  (cancel)="deleteLeadId = null" (confirmed)="confirmDelete()" />
